@@ -22,9 +22,13 @@ installed itself: delete it when you are done.
 The window is a wizard of three pages:
 
 1. What is going to happen.
-2. The apps to install. The ones that take the place of an app of Windows
-   are selected; the column "Instead of" tells which. An app that is
-   installed already is not selected.
+2. The apps to install. The list is made from the public repositories of
+   [maussoft](https://github.com/maussoft) on GitHub: every repository whose
+   name ends in `4win` and whose latest release has an MSI, apart from
+   clean4win, install4win and bugs4win. So a new app of the series shows up
+   once it is released. The ones that take the place of an app of Windows
+   are selected; the column "Instead of" tells which. An app that is new to
+   install4win, or installed already, is not selected.
 3. The work, with what was installed and what went wrong. Running
    install4win again tries again what went wrong.
 
