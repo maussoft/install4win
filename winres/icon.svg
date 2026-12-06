@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!--
+    The install4win icon: an arrow that goes down into an open box, in the
+    dark blue of the note4win and photo4win icons. No backdrop, on a 16
+    unit grid, so that it stays readable at 16 px. Rendered to PNG by
+    tools/genicon.
+  -->
+  <!-- the box -->
+  <path d="M16 128 L64 128 L64 192 L192 192 L192 128 L240 128 L240 224 Q240 240 224 240 L32 240 Q16 240 16 224 Z" fill="#0B4F9E"/>
+  <!-- the arrow -->
+  <path d="M104 16 L152 16 L152 96 L192 96 L128 176 L64 96 L104 96 Z" fill="#F29A0C"/>
+</svg>

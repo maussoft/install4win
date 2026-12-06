@@ -1,0 +1,38 @@
+{
+  "RT_GROUP_ICON": {
+    "#1": {
+      "0000": [
+        "icon.png",
+        "icon48.png",
+        "icon32.png",
+        "icon24.png",
+        "icon20.png",
+        "icon16.png"
+      ]
+    }
+  },
+  "RT_MANIFEST": {
+    "#1": {
+      "0409": "install4win.manifest"
+    }
+  },
+  "RT_VERSION": {
+    "#1": {
+      "0000": {
+        "fixed": {
+          "file_version": "0.0.0.0",
+          "product_version": "0.0.0.0"
+        },
+        "info": {
+          "0409": {
+            "FileDescription": "install4win",
+            "FileVersion": "0.0.0",
+            "OriginalFilename": "install4win.exe",
+            "ProductName": "install4win",
+            "ProductVersion": "0.0.0"
+          }
+        }
+      }
+    }
+  }
+}
