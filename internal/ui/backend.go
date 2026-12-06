@@ -46,6 +46,7 @@ type demo struct{}
 const demoRepos = `[
  {"name":"calc4win","description":"Calculator for Windows with numbers of any size, written in Go"},
  {"name":"cards4win","description":"Solitaire, FreeCell and Spider for Windows, without ads, account or subscription, written in Go"},
+ {"name":"lock4win","description":"Puts a password on files and folders as an AES zip, or takes it off a zip, 7z or rar archive, written in Go"},
  {"name":"mine4win","description":"Minesweeper for Windows, without ads, account or subscription, written in Go"},
  {"name":"note4win","description":"Notepad clone for Windows that opens huge files, written in Go"},
  {"name":"otp4win","description":"Lightweight TOTP authenticator for Windows written in Go"},
