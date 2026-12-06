@@ -90,7 +90,7 @@ func TestDownload(t *testing.T) {
 func TestParseRepos(t *testing.T) {
 	data := `[
 	 {"name":"calc4win","description":"Calculator for Windows with numbers of any size, written in Go"},
-	 {"name":"clean4win"},{"name":"install4win"},{"name":"bugs4win"},
+	 {"name":"clean4win"},{"name":"install4win"},{"name":"bugs4win"},{"name":"tweak4win"},
 	 {"name":"mvc","description":"Simple C# web framework"},
 	 {"name":"old4win","archived":true},
 	 {"name":"forked4win","fork":true},
@@ -101,7 +101,7 @@ func TestParseRepos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 10 || len(apps) != 2 {
+	if n != 11 || len(apps) != 2 {
 		t.Fatalf("got %d of %d: %+v", len(apps), n, apps)
 	}
 	calc, deck := apps[0], apps[1]

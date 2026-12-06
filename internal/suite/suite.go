@@ -43,6 +43,7 @@ const Publisher = "Maussoft B.V."
 // notApps are the repositories of the series that are no app to install.
 var notApps = map[string]bool{
 	"clean4win":   true, // runs once, before install4win
+	"tweak4win":   true, // portable, changes Windows
 	"install4win": true, // this
 	"bugs4win":    true, // for testers
 }
