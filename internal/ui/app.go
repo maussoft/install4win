@@ -57,8 +57,11 @@ type App struct {
 
 	titleFont uintptr
 
-	page int
-	apps []suite.App // the rows of installs
+	page    int
+	listing bool // the apps are being looked for on GitHub
+	listed  bool
+	have    map[string]string // the apps that are installed, with their version
+	apps    []suite.App       // the rows of installs
 
 	working   bool
 	done      bool
@@ -118,8 +121,8 @@ func (a *App) build() {
 		Layout(ui.LAY_RESIZE_RESIZE).
 		CtrlStyle(co.LVS_REPORT|co.LVS_NOSORTHEADER|co.LVS_SHOWSELALWAYS|co.LVS_SINGLESEL).
 		CtrlExStyle(co.LVS_EX_CHECKBOXES|co.LVS_EX_FULLROWSELECT|co.LVS_EX_DOUBLEBUFFER|co.LVS_EX_LABELTIP).
-		Column("App", ui.DpiX(100)).Column("What it is", ui.DpiX(330)).
-		Column("Instead of", ui.DpiX(150)).Column("Now", ui.DpiX(110)))
+		Column("App", ui.DpiX(90)).Column("What it is", ui.DpiX(300)).
+		Column("Instead of", ui.DpiX(140)).Column("Latest", ui.DpiX(60)).Column("Now", ui.DpiX(90)))
 	a.all = ui.NewButton(w, ui.OptsButton().Text("Select &all").Position(ui.Dpi(24, 442)).
 		Width(ui.DpiX(100)).Layout(ui.LAY_HOLD_MOVE))
 	a.none = ui.NewButton(w, ui.OptsButton().Text("Select &none").Position(ui.Dpi(132, 442)).
@@ -150,7 +153,6 @@ func (a *App) events() {
 		a.title.Hwnd().SendMessage(co.WM_SETFONT, win.WPARAM(a.titleFont), 1)
 		a.alpha.Hwnd().SetWindowText("   Alpha: the 4win series is not complete yet. Check the list before you start.")
 		a.welcome.Hwnd().SetWindowText(welcomeText)
-		a.fillInstalls()
 		themeWindow(a.wnd.Hwnd())
 		a.show(pageWelcome)
 		return 0
@@ -214,7 +216,7 @@ func (a *App) events() {
 
 const welcomeText = `install4win installs the apps of the 4win series that you choose: small and free, without account, ads or AI. They take the place of Notepad, Paint, Photos, the Snipping Tool, WordPad and more.
 
-Each app is downloaded from its latest release on GitHub, checked against its signature and installed for all users. Afterwards the apps are in the Start menu, and each updates itself with Check for updates in its menu.
+The list is made from the public repositories of Maussoft on GitHub, so a new app of the series shows up by itself. Each app is downloaded from its latest release there, checked against its signature and installed for all users. Afterwards the apps are in the Start menu, and each updates itself with Check for updates in its menu.
 
 On a new Windows, run clean4win first: it removes the apps that came with Windows, such as the ones these apps take the place of.`
 
@@ -243,6 +245,11 @@ func (a *App) show(page int) {
 	case pageInstall:
 		a.setTitle("Choose the apps", "The selected apps are downloaded from GitHub and installed for all users. The column \"Instead of\" tells which app of Windows each one replaces.")
 		a.next.SetText("&Install")
+		if !a.listed {
+			a.listApps()
+		} else if len(a.apps) == 0 {
+			a.next.Hwnd().EnableWindow(false)
+		}
 	case pageWork:
 		a.setTitle("Installing", "This takes a few minutes.")
 		a.back.Hwnd().EnableWindow(false)
@@ -269,18 +276,59 @@ func (a *App) onNext() {
 	}
 }
 
-func (a *App) fillInstalls() {
-	a.apps = suite.Apps
-	have := a.be.Installed()
-	for i, app := range a.apps {
+// listApps asks GitHub which apps there are, which takes a few seconds.
+func (a *App) listApps() {
+	if a.listing {
+		return
+	}
+	a.listing = true
+	a.next.Hwnd().EnableWindow(false)
+	a.count.Hwnd().SetWindowText("Looking for the apps of the series on GitHub...")
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		apps, skipped, err := a.be.Apps(ctx)
+		have := a.be.Installed()
+		a.wnd.UiThread(func() {
+			a.listing = false
+			if err != nil {
+				a.count.Hwnd().SetWindowText("")
+				ui.MsgError(a.wnd, appName, "Cannot list the apps of the series", err.Error())
+			} else {
+				a.listed = true
+				a.have = have
+				a.fillInstalls(apps)
+				if len(skipped) > 0 {
+					var lines []string
+					for _, e := range skipped {
+						lines = append(lines, e.Error())
+					}
+					ui.MsgWarn(a.wnd, appName, "Not every app could be found",
+						"These apps are not in the list:\n\n"+strings.Join(lines, "\n"))
+				}
+			}
+			if a.page == pageInstall {
+				a.next.Hwnd().EnableWindow(len(a.apps) > 0)
+			}
+			a.updateCount()
+		})
+	}()
+}
+
+func (a *App) fillInstalls(apps []suite.App) {
+	a.apps = apps
+	a.installs.SetRedraw(false)
+	a.installs.DeleteAllItems()
+	for i, app := range apps {
 		now := "-"
-		v, installed := have[app.Name]
+		v, installed := a.have[app.Name]
 		if installed {
 			now = v + " installed"
 		}
-		a.installs.AddItem(app.Name, app.Description, app.Replaces, now)
+		a.installs.AddItem(app.Name, app.Description, app.Replaces, app.Release.Version, now)
 		setChecked(a.installs, i, app.Selected && !installed)
 	}
+	a.installs.SetRedraw(true)
 }
 
 func (a *App) checkAll(on bool) {
@@ -290,7 +338,7 @@ func (a *App) checkAll(on bool) {
 }
 
 func (a *App) updateCount() {
-	if a.page != pageInstall {
+	if a.page != pageInstall || a.listing {
 		return
 	}
 	l := a.installs
@@ -325,9 +373,11 @@ func checkedRows(l *ui.ListView) []int {
 
 // start asks once more, and does the work.
 func (a *App) start() {
-	var inst []string
+	var inst []suite.App
 	for _, i := range checkedRows(a.installs) {
-		inst = append(inst, a.apps[i].Name)
+		if i < len(a.apps) {
+			inst = append(inst, a.apps[i])
+		}
 	}
 	if len(inst) == 0 {
 		ui.MsgOk(a.wnd, appName, "Nothing selected", "Select an app to install, or close install4win.")
@@ -356,29 +406,29 @@ func plural(n int, one, more string) string {
 
 // work installs the apps, on its own goroutine. It reaches the window
 // through ui.
-func (a *App) work(ctx context.Context, inst []string) {
+func (a *App) work(ctx context.Context, inst []suite.App) {
 	ui := func(fn func()) { a.wnd.UiThread(fn) }
 	log := func(s string) { ui(func() { a.logLine(s) }) }
 	setPos := func(p int) { ui(func() { a.progress.SetPos(p) }) }
 
 	failed, installed := 0, 0
 	log(fmt.Sprintf("Installing %s:", plural(len(inst), "app", "apps")))
-	for i, name := range inst {
+	for i, app := range inst {
 		if ctx.Err() != nil {
 			break
 		}
 		base := i * 100
-		version, err := a.be.Install(ctx, name, func(done, total int64) {
+		err := a.be.Install(ctx, app, func(done, total int64) {
 			if total > 0 {
 				setPos(base + int(90*done/total))
 			}
 		})
 		if err != nil {
 			failed++
-			log(fmt.Sprintf("  %s: not installed. %v", name, err))
+			log(fmt.Sprintf("  %s: not installed. %v", app.Name, err))
 		} else {
 			installed++
-			log(fmt.Sprintf("  %s %s: installed", name, version))
+			log(fmt.Sprintf("  %s %s: installed", app.Name, app.Release.Version))
 		}
 		setPos(base + 100)
 	}

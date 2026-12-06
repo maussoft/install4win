@@ -28,10 +28,6 @@ func Installed() map[string]string {
 	}
 	defer k.Close()
 	names, _ := k.ReadSubKeyNames(-1)
-	apps := map[string]bool{}
-	for _, a := range Apps {
-		apps[a.Name] = true
-	}
 	for _, sub := range names {
 		sk, err := registry.OpenKey(k, sub, registry.QUERY_VALUE)
 		if err != nil {
@@ -41,7 +37,7 @@ func Installed() map[string]string {
 		publisher, _, _ := sk.GetStringValue("Publisher")
 		version, _, _ := sk.GetStringValue("DisplayVersion")
 		sk.Close()
-		if apps[name] && publisher == Publisher {
+		if IsApp(name) && publisher == Publisher {
 			found[name] = version
 		}
 	}
@@ -66,25 +62,22 @@ func WorkFolder() (string, error) {
 	return os.MkdirTemp(temp, "install4win-")
 }
 
-// Install downloads the latest release of an app, checks it and installs
-// it without questions. It returns the version that was installed.
-func (c *Client) Install(ctx context.Context, name, dir string, progress func(done, total int64)) (string, error) {
-	rel, err := c.Latest(ctx, name)
-	if err != nil {
-		return "", err
-	}
+// Install downloads the release of an app that Apps found, checks it and
+// installs it without questions.
+func (c *Client) Install(ctx context.Context, app App, dir string, progress func(done, total int64)) error {
+	name, rel := app.Name, app.Release
 	path, err := c.Download(ctx, rel, dir, progress)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if signer, err := Signer(path); err != nil {
-		return "", fmt.Errorf("%s: the signature is not valid: %w", rel.MsiName, err)
+		return fmt.Errorf("%s: the signature is not valid: %w", rel.MsiName, err)
 	} else if signer != Publisher {
-		return "", fmt.Errorf("%s is signed by %q, not by %s", rel.MsiName, signer, Publisher)
+		return fmt.Errorf("%s is signed by %q, not by %s", rel.MsiName, signer, Publisher)
 	}
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
-		return "", err
+		return err
 	}
 	log := filepath.Join(dir, name+".log")
 	// Not stopped with ctx: an installer that is killed halfway leaves a
@@ -95,15 +88,15 @@ func (c *Client) Install(ctx context.Context, name, dir string, progress func(do
 		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 			switch exit.ExitCode() {
 			case 3010, 1641: // done, Windows wants a restart
-				return rel.Version, nil
+				return nil
 			case 1638:
-				return "", errors.New("a newer version is installed already")
+				return errors.New("a newer version is installed already")
 			}
-			return "", fmt.Errorf("the installer stopped with code %d, see %s", exit.ExitCode(), log)
+			return fmt.Errorf("the installer stopped with code %d, see %s", exit.ExitCode(), log)
 		}
-		return "", err
+		return err
 	}
-	return rel.Version, nil
+	return nil
 }
 
 // Signer checks the signature of a file and returns the name of the

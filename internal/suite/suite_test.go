@@ -87,12 +87,63 @@ func TestDownload(t *testing.T) {
 	}
 }
 
-func TestApps(t *testing.T) {
-	seen := map[string]bool{}
-	for _, a := range Apps {
-		if seen[a.Name] || !strings.HasSuffix(a.Name, "4win") || a.Description == "" {
-			t.Errorf("bad app %+v", a)
+func TestParseRepos(t *testing.T) {
+	data := `[
+	 {"name":"calc4win","description":"Calculator for Windows with numbers of any size, written in Go"},
+	 {"name":"clean4win"},{"name":"install4win"},{"name":"bugs4win"},
+	 {"name":"mvc","description":"Simple C# web framework"},
+	 {"name":"old4win","archived":true},
+	 {"name":"forked4win","fork":true},
+	 {"name":"secret4win","private":true},
+	 {"name":"4win"},
+	 {"name":"deck4win","description":"Slide decks for Windows in Markdown"}]`
+	apps, n, err := ParseRepos([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 10 || len(apps) != 2 {
+		t.Fatalf("got %d of %d: %+v", len(apps), n, apps)
+	}
+	calc, deck := apps[0], apps[1]
+	if calc.Description != "Calculator for Windows with numbers of any size" || calc.Replaces != "Calculator" || !calc.Selected {
+		t.Errorf("calc4win = %+v", calc)
+	}
+	if deck.Selected || deck.Replaces != "" {
+		t.Errorf("a new app is selected: %+v", deck)
+	}
+}
+
+func TestClientApps(t *testing.T) {
+	asset := func(name, file string) string {
+		return `{"name":"` + file + `","browser_download_url":"https://github.com/maussoft/` + name + `/releases/download/v1.0.0/` + file + `","size":1}`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/orgs/maussoft/repos":
+			if r.URL.Query().Get("type") != "public" {
+				t.Errorf("not only the public repositories: %s", r.URL.RawQuery)
+			}
+			w.Write([]byte(`[{"name":"note4win"},{"name":"mine4win"},{"name":"deck4win"},{"name":"exe4win"},{"name":"install4win"}]`))
+		case "/repos/maussoft/note4win/releases/latest", "/repos/maussoft/mine4win/releases/latest":
+			name := strings.Split(r.URL.Path, "/")[3]
+			w.Write([]byte(`{"tag_name":"v1.0.0","assets":[` + asset(name, name+"-1.0.0-amd64.msi") + `,` + asset(name, "SHA256SUMS") + `]}`))
+		case "/repos/maussoft/exe4win/releases/latest":
+			w.Write([]byte(`{"tag_name":"v1.0.0","assets":[` + asset("exe4win", "exe4win-1.0.0-amd64.exe") + `]}`))
+		default:
+			http.NotFound(w, r) // deck4win has no release yet
 		}
-		seen[a.Name] = true
+	}))
+	defer srv.Close()
+	c := &Client{UserAgent: "test", API: srv.URL}
+	apps, skipped, err := c.Apps(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, a := range apps {
+		names = append(names, a.Name+" "+a.Release.Version)
+	}
+	if strings.Join(names, ",") != "mine4win 1.0.0,note4win 1.0.0" || len(skipped) != 0 {
+		t.Errorf("got %q, skipped %v", names, skipped)
 	}
 }
