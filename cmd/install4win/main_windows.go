@@ -16,6 +16,8 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"github.com/maussoft/install4win/internal/diag"
+	"github.com/maussoft/install4win/internal/suite"
 	"github.com/maussoft/install4win/internal/ui"
 	"github.com/rodrigocfd/windigo/co"
 	wui "github.com/rodrigocfd/windigo/ui"
@@ -38,8 +40,12 @@ func main() {
 	}
 
 	runtime.LockOSThread() // the Win32 GUI is single-threaded
+	if !demo {
+		diag.Start("install4win", version, signedByMaussoft)
+	}
 	defer func() {
 		if r := recover(); r != nil {
+			diag.Crash(r, debug.Stack())
 			wui.MsgError(nil, "install4win", "install4win crashed", fmt.Sprintf("%v\n\n%s", r, debug.Stack()))
 			os.Exit(2)
 		}
@@ -47,5 +53,17 @@ func main() {
 	win.CoInitializeEx(co.COINIT_APARTMENTTHREADED | co.COINIT_DISABLE_OLE1DDE)
 	defer win.CoUninitialize()
 
-	os.Exit(ui.Run(version, demo))
+	diag.Exit(ui.Run(version, demo))
+}
+
+// signedByMaussoft checks the bugs4win that asks for a recording.
+func signedByMaussoft(path string) error {
+	name, err := suite.Signer(path)
+	if err != nil {
+		return err
+	}
+	if name != suite.Publisher {
+		return fmt.Errorf("signed by %q, not by %s", name, suite.Publisher)
+	}
+	return nil
 }

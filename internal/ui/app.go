@@ -8,6 +8,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os/exec"
 	"path/filepath"
@@ -293,6 +294,7 @@ func (a *App) listApps() {
 			a.listing = false
 			if err != nil {
 				a.count.Hwnd().SetWindowText("")
+				slog.Error("Cannot list the apps of the series", "text", err.Error())
 				ui.MsgError(a.wnd, appName, "Cannot list the apps of the series", err.Error())
 			} else {
 				a.listed = true
@@ -302,6 +304,7 @@ func (a *App) listApps() {
 					var lines []string
 					for _, e := range skipped {
 						lines = append(lines, e.Error())
+						slog.Warn("app not found", "err", e)
 					}
 					ui.MsgWarn(a.wnd, appName, "Not every app could be found",
 						"These apps are not in the list:\n\n"+strings.Join(lines, "\n"))
